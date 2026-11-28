@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-11-29
+
+### Changed
+- W022 ("description does not say when to use the skill") now accepts "Before any/a/the …", "For any/every … task", "Read this first/before", "During any …", "After you …" and "Applies to …". On a private set of 73 real skills the warning count went from 37 to 34; the remaining hits are topic-only descriptions such as "X site playbook: …".
+
 ## 0.1.0 - 2026-11-29
 
 ### Added

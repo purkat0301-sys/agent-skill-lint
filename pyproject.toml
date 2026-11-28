@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-skill-lint"
-version = "0.1.0"
+version = "0.1.1"
 description = "Linter for Agent Skills (SKILL.md): frontmatter spec checks, broken file references, leaked secrets, size budgets, duplicate names. Text, JSON and SARIF output."
 readme = "README.md"
 license = { file = "LICENSE" }

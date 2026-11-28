@@ -53,7 +53,12 @@ SECRET_PATTERNS = [
 HOME_PATH_RE = re.compile(r"(?:/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[^\\\s]+\\)")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 CODE_PATH_RE = re.compile(r"`((?:scripts|references|assets|templates|examples)/[^`\s]+)`")
-WHEN_RE = re.compile(r"(?i)\b(when|whenever|if the user|use (?:this|it)(?: skill)? (?:for|to)|use for|triggers?)\b")
+WHEN_RE = re.compile(
+    r"(?i)\b(when|whenever|if the user|use (?:this|it)(?: skill)? (?:for|to|before|after|during|whenever)|use for|triggers?"
+    r"|before (?:any|a|an|the|you|starting|doing|working|editing|writing|creating|running|using|opening)\b"
+    r"|for (?:any|every|all) \w+|read (?:this|it) (?:first|before)|applies to|during (?:any|a|an) \w+"
+    r"|after (?:any|you|a|an) \w+)"
+)
 TEXT_SUFFIXES = {".md", ".txt", ".py", ".sh", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".env", ".cfg", ".ini"}
 
 

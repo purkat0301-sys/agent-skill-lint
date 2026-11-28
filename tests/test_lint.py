@@ -169,3 +169,18 @@ def test_cli_formats_and_exit_codes(tmp_path, capsys):
 def test_cli_list_rules(capsys):
     assert main(["--list-rules"]) == 0
     assert "E011" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("desc, flagged", [
+    ("Before any deck work, read this. Covers slides, pptx and Keynote files.", False),
+    ("For any slide deck task, read this first; it points to the setup files.", False),
+    ("Read this first if a spreadsheet has broken encodings or decimal commas.", False),
+    ("Use this skill before editing a pptx file so the layout stays intact.", False),
+    ("During any data migration, follow these checks to avoid losing rows.", False),
+    ("REQUIRED before a login or sign-up page, a one-time code or a captcha.", False),
+    ("Converts spreadsheets into clean CSV files with fixed encodings.", True),
+    ("Helpful notes about deck layouts, colours and fonts for presentations.", True),
+])
+def test_when_to_use_phrasings(desc, flagged):
+    from agent_skill_lint.rules import WHEN_RE
+    assert (WHEN_RE.search(desc) is None) is flagged

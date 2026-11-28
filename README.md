@@ -109,7 +109,7 @@ Inspired by [RiriXt1/skillcheck](https://github.com/RiriXt1/skillcheck) (MIT) an
 
 **Which agents does this work with?** Any agent that uses the open Agent Skills layout (`folder/SKILL.md` with YAML frontmatter), for example Claude Code and Codex.
 
-**The "when to use" warning is wrong for my skill.** It is a heuristic. Ignore it with `--ignore W022`.
+**The "when to use" warning is wrong for my skill.** It is a heuristic. It accepts phrasings such as "Use when…", "When the user…", "Before any…", "For any … task", "Read this first…", "During any…" and "Applies to…". If yours is still flagged, ignore it with `--ignore W022` or open an issue with the description.
 
 **Can `--fix` damage my skill?** It only touches the frontmatter `name`, line endings, BOM and trailing spaces. It never rewrites your description or body.
 
