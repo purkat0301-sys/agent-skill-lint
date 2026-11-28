@@ -1,0 +1,20 @@
+name: agent-skill-lint
+description: Lint Agent Skills (SKILL.md folders) for spec errors, broken references and leaked secrets
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  path:
+    description: Folder to scan
+    default: "."
+  args:
+    description: Extra arguments, e.g. --strict or --ignore W022
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install "${{ github.action_path }}" && agent-skill-lint "${{ inputs.path }}" ${{ inputs.args }}

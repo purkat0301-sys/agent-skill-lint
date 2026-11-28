@@ -1,0 +1,1 @@
+print("collect merged PRs")

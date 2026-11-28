@@ -1,0 +1,6 @@
+# Contributing
+
+1. `pip install -e '.[dev]'`
+2. Add or change a rule in `src/agent_skill_lint/rules.py` and add its id to `RULES`.
+3. Add a test in `tests/`.
+4. `pytest` must pass.
