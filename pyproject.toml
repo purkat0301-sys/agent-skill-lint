@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-skill-lint"
-version = "0.1.1"
+version = "0.2.0"
 description = "Linter for Agent Skills (SKILL.md): frontmatter spec checks, broken file references, leaked secrets, size budgets, duplicate names. Text, JSON and SARIF output."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -16,7 +16,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["pyyaml>=6.0"]
+dependencies = ["pyyaml>=6.0", "tomli>=1.1; python_version < '3.11'"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]

@@ -37,11 +37,13 @@ The common causes are boring and easy to miss by eye:
 - 🎯 **Trigger check**: warns when the description never says when the skill should be used
 - 🔗 **Broken references**: every relative link and `scripts/`, `references/`, `assets/` path in the body must exist
 - 🔒 **Secret scan** across the whole skill folder (AWS, GitHub, Slack, Google, OpenAI-style keys, private key blocks, hard-coded passwords)
-- 📏 **Size budget**: body over 500 lines or about 5000 tokens (CJK-aware estimate)
+- 📏 **Size budget**: body over 500 lines or about 5000 tokens (CJK-aware estimate); limits are configurable
 - 👯 **Duplicate names** across every skill you scan
 - 🛠️ **`--fix`** for safe mechanical fixes (name normalization, BOM, CRLF, trailing spaces) and **`--init`** to scaffold a valid skill
 - 📤 Output as **text, JSON or SARIF** (shows up in GitHub code scanning); every rule has an id you can ignore
-- 🪶 Pure Python, one dependency (PyYAML), works offline
+- ⚙️ **Config file** (`.skill-lint.toml` or `pyproject.toml`): ignore lists, exclude globs, per-folder ignores, custom limits
+- 🪝 **pre-commit hook** included
+- 🪶 Pure Python, one runtime dependency (PyYAML; plus `tomli` on Python 3.10), works offline
 
 ## Quick start
 
@@ -77,6 +79,39 @@ Rules (run `agent-skill-lint --list-rules` for the full list):
 | Body | W040-E050 | too long, empty, broken file references |
 | Safety | E060-W061 | secrets, machine-specific home paths |
 | Collection | W070 | the same name used by two skills |
+
+## Configure it
+
+Put a `.skill-lint.toml` next to your skills (or a `[tool.agent-skill-lint]` table in `pyproject.toml`).
+It is found automatically by searching up from the current folder to the repo root.
+
+```toml
+ignore = ["W022"]               # rule ids, everywhere
+strict = true                   # fail on warnings too
+exclude = ["vendor/**"]         # skill folders to skip
+
+[limits]                        # body-lines, body-tokens, description-min, description-max, compatibility-max
+body-lines = 800
+
+[[per-path]]                    # ignore rules only in some folders
+paths = ["legacy/*"]
+ignore = ["W041"]
+```
+
+Unknown keys and unknown rule ids are rejected (exit code `2`), so a typo never silently disables a check.
+Use `--config FILE` to pick a file or `--no-config` to ignore it. `--ignore` and `--strict` on the command line add to the file.
+
+## Use it with pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/purkat0301-sys/agent-skill-lint
+    rev: <commit-sha>   # a commit on main; there are no release tags yet
+    hooks:
+      - id: agent-skill-lint
+```
+
+Changed files are mapped to the skill folder that contains them; files outside any skill are skipped.
 
 ## Use it in GitHub Actions
 
@@ -121,7 +156,7 @@ Inspired by [RiriXt1/skillcheck](https://github.com/RiriXt1/skillcheck) (MIT) an
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md). Next up: pre-commit hook, config file (`.skill-lint.toml`), and a check that `allowed-tools` names are real tools.
+See [ROADMAP.md](ROADMAP.md). Next up: a check that `allowed-tools` names are real tools.
 
 ## Related tools
 

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .config import ConfigError, find_config, load_config
 from .fix import fix_skill, init_skill
 from .rules import RULES, find_skill_dirs, lint_paths
 
@@ -42,6 +43,9 @@ def main(argv=None) -> int:
     p.add_argument("--strict", action="store_true", help="exit 1 on warnings too")
     p.add_argument("--fix", action="store_true", help="apply safe mechanical fixes before linting")
     p.add_argument("--init", metavar="NAME", help="create a new skill folder NAME under the first path")
+    p.add_argument("--config", metavar="FILE",
+                   help="config file (.skill-lint.toml or pyproject.toml); default: search upward from the current folder")
+    p.add_argument("--no-config", action="store_true", help="ignore any config file")
     p.add_argument("--list-rules", action="store_true")
     p.add_argument("--version", action="version", version=__version__)
     a = p.parse_args(argv)
@@ -60,8 +64,19 @@ def main(argv=None) -> int:
                 for c in fix_skill(d):
                     print(f"fixed {d}: {c}", file=sys.stderr)
 
+    config = None
+    if not a.no_config:
+        cfg_path = Path(a.config) if a.config else find_config(Path.cwd())
+        if cfg_path is not None:
+            try:
+                config = load_config(cfg_path, known_rules=set(RULES))
+            except ConfigError as exc:
+                print(f"agent-skill-lint: config error: {exc}", file=sys.stderr)
+                return 2
+    strict = a.strict or bool(config and config.strict)
+
     ignore = [x.strip() for x in a.ignore.split(",") if x.strip()]
-    findings = lint_paths([Path(x) for x in a.paths], ignore=ignore)
+    findings = lint_paths([Path(x) for x in a.paths], ignore=ignore, config=config)
     errors = sum(f.severity == "error" for f in findings)
     warnings = len(findings) - errors
 
@@ -72,8 +87,9 @@ def main(argv=None) -> int:
     else:
         for f in findings:
             print(f"{f.path}:{f.line}: {f.rule} {f.severity}: {f.message}")
-        print(f"{errors} error(s), {warnings} warning(s)", file=sys.stderr)
-    return 1 if errors or (a.strict and warnings) else 0
+        used = f" (config: {config.source})" if config is not None and config.source else ""
+        print(f"{errors} error(s), {warnings} warning(s){used}", file=sys.stderr)
+    return 1 if errors or (strict and warnings) else 0
 
 
 if __name__ == "__main__":

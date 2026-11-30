@@ -1,0 +1,7 @@
+- id: agent-skill-lint
+  name: agent-skill-lint
+  description: Lint Agent Skills (SKILL.md folders) for spec errors, broken references and leaked secrets.
+  entry: agent-skill-lint
+  language: python
+  types: [text]
+  require_serial: true

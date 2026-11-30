@@ -26,13 +26,13 @@ RULES = {
     "E020": "Frontmatter field 'description' is missing or empty",
     "E021": "'description' is longer than 1024 characters",
     "W022": "'description' does not say when to use the skill",
-    "W023": "'description' is very short (under 40 characters)",
+    "W023": "'description' is very short (default minimum 40 characters)",
     "E030": "'compatibility' is longer than 500 characters",
     "E031": "'metadata' must be a mapping of string keys to string values",
     "W032": "Unknown top-level frontmatter field",
     "W033": "'allowed-tools' should be a space-separated string",
-    "W040": "Body is longer than 500 lines; move detail into reference files",
-    "W041": "Body is estimated above 5000 tokens",
+    "W040": "Body is too long (default 500 lines); move detail into reference files",
+    "W041": "Body token estimate is too high (default 5000)",
     "W042": "Body is empty",
     "E050": "Body references a relative file that does not exist",
     "E060": "Possible secret or credential in the skill folder",
@@ -106,9 +106,17 @@ def _field_line(fm_text: str, field: str) -> int:
     return 1
 
 
-def lint_skill_dir(skill_dir: Path) -> tuple[list[Finding], str | None]:
-    """Lint one skill folder. Returns findings and the skill name (if parsed)."""
+def lint_skill_dir(skill_dir: Path, limits=None) -> tuple[list[Finding], str | None]:
+    """Lint one skill folder. Returns findings and the skill name (if parsed).
+
+    `limits` is an optional `config.Limits`; defaults follow the spec.
+    """
     skill_dir = Path(skill_dir)
+    max_desc = getattr(limits, "max_description", MAX_DESCRIPTION)
+    min_desc = getattr(limits, "min_description", 40)
+    max_compat = getattr(limits, "max_compat", MAX_COMPAT)
+    max_lines = getattr(limits, "max_body_lines", MAX_BODY_LINES)
+    max_tokens = getattr(limits, "max_body_tokens", MAX_BODY_TOKENS)
     skill_md = skill_dir / "SKILL.md"
     out: list[Finding] = []
     if not skill_md.is_file():
@@ -143,15 +151,15 @@ def lint_skill_dir(skill_dir: Path) -> tuple[list[Finding], str | None]:
         out.append(_f("E020", skill_md, ln))
     else:
         d = desc.strip()
-        if len(d) > MAX_DESCRIPTION:
-            out.append(_f("E021", skill_md, ln, f"{len(d)} chars"))
-        if len(d) < 40:
-            out.append(_f("W023", skill_md, ln, f"{len(d)} chars"))
+        if len(d) > max_desc:
+            out.append(_f("E021", skill_md, ln, f"{len(d)} chars (limit {max_desc})"))
+        if len(d) < min_desc:
+            out.append(_f("W023", skill_md, ln, f"{len(d)} chars (minimum {min_desc})"))
         if not WHEN_RE.search(d):
             out.append(_f("W022", skill_md, ln, "add e.g. 'Use when the user asks to ...'"))
 
     compat = fm.get("compatibility")
-    if compat is not None and len(str(compat)) > MAX_COMPAT:
+    if compat is not None and len(str(compat)) > max_compat:
         out.append(_f("E030", skill_md, _field_line(fm_text, "compatibility"), f"{len(str(compat))} chars"))
 
     meta = fm.get("metadata")
@@ -172,11 +180,11 @@ def lint_skill_dir(skill_dir: Path) -> tuple[list[Finding], str | None]:
     body_lines = body.splitlines()
     if not body.strip():
         out.append(_f("W042", skill_md, body_start))
-    if len(body_lines) > MAX_BODY_LINES:
-        out.append(_f("W040", skill_md, body_start, f"{len(body_lines)} lines"))
+    if len(body_lines) > max_lines:
+        out.append(_f("W040", skill_md, body_start, f"{len(body_lines)} lines (limit {max_lines})"))
     toks = estimate_tokens(body)
-    if toks > MAX_BODY_TOKENS:
-        out.append(_f("W041", skill_md, body_start, f"~{toks} tokens"))
+    if toks > max_tokens:
+        out.append(_f("W041", skill_md, body_start, f"~{toks} tokens (limit {max_tokens})"))
 
     in_fence = False
     for offset, line in enumerate(body_lines):
@@ -218,8 +226,20 @@ def scan_secrets(skill_dir: Path) -> list[Finding]:
     return found
 
 
+def skill_dir_for_file(path: Path) -> Path | None:
+    """Nearest folder at or above a file that contains SKILL.md (None if there is none)."""
+    path = Path(path)
+    for d in [path.parent, *path.parent.parents]:
+        if (d / "SKILL.md").is_file():
+            return d
+    return None
+
+
 def find_skill_dirs(root: Path) -> list[Path]:
     root = Path(root)
+    if root.is_file():
+        d = skill_dir_for_file(root)
+        return [d] if d else []
     if (root / "SKILL.md").is_file():
         return [root]
     skip = {".git", "node_modules", ".venv", "venv", "__pycache__"}
@@ -231,20 +251,38 @@ def find_skill_dirs(root: Path) -> list[Path]:
     return dirs
 
 
-def lint_paths(paths: Iterable[Path], ignore: Iterable[str] = ()) -> list[Finding]:
+def lint_paths(paths: Iterable[Path], ignore: Iterable[str] = (), config=None) -> list[Finding]:
+    """Lint every skill under `paths`.
+
+    Directories without any SKILL.md report E001. Files (as passed by a
+    pre-commit hook) are mapped to their enclosing skill folder; files that
+    are not inside a skill are skipped silently. `config` is an optional
+    `config.Config` (exclude globs, limits, per-path ignores).
+    """
     ignore = set(ignore)
     findings: list[Finding] = []
     names: dict[str, Path] = {}
+    seen: set[Path] = set()
+    limits = config.limits if config is not None else None
     for root in paths:
         root = Path(root)
         dirs = find_skill_dirs(root)
-        if not dirs:
+        if not dirs and not root.is_file():
             findings.append(_f("E001", root, 0, "no SKILL.md found under this path"))
         for d in dirs:
-            fs, name = lint_skill_dir(d)
+            key = d.resolve()
+            if key in seen:
+                continue
+            seen.add(key)
+            if config is not None and config.is_excluded(d):
+                continue
+            fs, name = lint_skill_dir(d, limits)
             findings.extend(fs)
             if name:
                 if name in names and names[name] != d:
                     findings.append(_f("W070", d / "SKILL.md", 1, f"{name!r} also in {names[name]}"))
                 names.setdefault(name, d)
-    return [f for f in findings if f.rule not in ignore]
+    out = [f for f in findings if f.rule not in ignore]
+    if config is not None:
+        out = [f for f in out if f.rule not in config.ignored_for(Path(f.path))]
+    return out
